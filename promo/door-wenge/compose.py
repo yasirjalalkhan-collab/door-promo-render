@@ -7,7 +7,9 @@ from timeline import TOTAL, FPS, source
 from overlay import draw
 
 rdir, outmp4 = sys.argv[1], sys.argv[2]
-fdir = tempfile.mkdtemp()
+# fixed folder: Python 3.14 starts pool workers fresh, so a per-process temp dir would differ
+fdir = os.path.abspath("frames")
+os.makedirs(fdir, exist_ok=True)
 
 
 def one(f):

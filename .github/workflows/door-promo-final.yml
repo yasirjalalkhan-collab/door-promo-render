@@ -1,0 +1,54 @@
+name: Door promo - final step only
+
+# پچھلے رن کی رینڈر شدہ تصویریں اور آواز لے کر صرف آخری ویڈیو بناتا ہے (رینڈر دوبارہ نہیں)
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "پچھلے رن کا نمبر (جس کے رینڈر مکمل ہوئے)"
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  final:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: renders-*
+          path: promo/door-wenge/renders
+          merge-multiple: true
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: audio
+          path: promo/door-wenge/audio
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libcairo2 fontconfig
+          mkdir -p ~/.local/share/fonts && cp promo/door-wenge/assets/Montserrat.ttf ~/.local/share/fonts/ && fc-cache -f
+          pip install cairocffi pillow
+      - name: Overlays, voice and music
+        working-directory: promo/door-wenge
+        run: |
+          python compose.py renders silent.mp4
+          python mix.py silent.mp4 audio/voice audio/music.wav door-wenge.mp4
+          ls -la door-wenge.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: door-wenge-video
+          path: promo/door-wenge/door-wenge.mp4
+          retention-days: 30
+      - name: Put video on video-out branch
+        run: |
+          mkdir -p /tmp/o/promo && cp promo/door-wenge/door-wenge.mp4 /tmp/o/promo/
+          cd /tmp/o && git init -q && git checkout -q -b video-out
+          git add . && git -c user.name=ci -c user.email=ci@local commit -qm "Door promo ${GITHUB_SHA}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" video-out
