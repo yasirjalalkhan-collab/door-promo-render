@@ -16,7 +16,11 @@ def dur(p):
 inputs, filt, labels = ["-i", video, "-i", music], [], []
 prev_end = 0.0
 for i, (vid, st, end, _) in enumerate(VOICE):
-    p = os.path.join(vdir, vid + ".wav")
+    raw = os.path.join(vdir, vid + ".wav")
+    p = os.path.join(vdir, vid + "_trim.wav")      # cut silence at both ends of each line
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-af",
+                    "silenceremove=start_periods=1:start_threshold=-45dB,areverse,"
+                    "silenceremove=start_periods=1:start_threshold=-45dB,areverse,apad=pad_dur=0.08", p], check=True)
     d = dur(p)
     st = max(st, prev_end + 0.25)            # never let two lines overlap
     tempo = 1.12                             # one even pace for the whole voice-over, so it fits 30 s
