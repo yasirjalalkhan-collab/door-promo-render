@@ -14,10 +14,14 @@ def dur(p):
 
 
 inputs, filt, labels = ["-i", video, "-i", music], [], []
+prev_end = 0.0
 for i, (vid, st, end, _) in enumerate(VOICE):
     p = os.path.join(vdir, vid + ".wav")
     d = dur(p)
-    tempo = min(1.25, max(1.0, d / (end - st)))
+    st = max(st, prev_end + 0.15)            # never let two lines overlap
+    tempo = min(1.12, max(1.0, d / (end - st)))
+    prev_end = st + d / tempo
+    print(f"{vid}: start {st:.2f}s, length {d / tempo:.2f}s", flush=True)
     if d / tempo > end - st + 0.05:
         print(f"warning: {vid} is {d:.2f}s for a {end - st:.2f}s slot", flush=True)
     inputs += ["-i", p]
