@@ -1,0 +1,95 @@
+name: Door promo video (Blender, public repo)
+
+# صرف ہاتھ سے چلتا ہے (Run workflow)، تاکہ فائلیں اپ لوڈ کرنے پر منٹ ضائع نہ ہوں
+# تیار ویڈیو: video-out شاخ میں promo/door-wenge.mp4، اور رن کے Artifacts میں بھی
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  WORKERS: 12
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        worker: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install Blender (bpy)
+        run: pip install bpy==5.3.1
+      - name: Render my frames
+        working-directory: promo/door-wenge
+        run: python scene.py ${{ matrix.worker }} $WORKERS renders 16 | grep -E "rendered|Error" || true
+      - name: Check
+        working-directory: promo/door-wenge
+        run: ls renders/*.jpg | wc -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: renders-${{ matrix.worker }}
+          path: promo/door-wenge/renders/
+          retention-days: 3
+
+  audio:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Voice (Azure) and music
+        working-directory: promo/door-wenge
+        env:
+          AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
+          AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
+        run: |
+          pip install numpy
+          python voice.py audio/voice
+          python music.py audio/music.wav 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audio
+          path: promo/door-wenge/audio/
+          retention-days: 3
+
+  final:
+    needs: [render, audio]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: renders-*
+          path: promo/door-wenge/renders
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: audio
+          path: promo/door-wenge/audio
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libcairo2 fontconfig
+          mkdir -p ~/.local/share/fonts && cp promo/door-wenge/assets/Montserrat.ttf ~/.local/share/fonts/ && fc-cache -f
+          pip install cairocffi pillow
+      - name: Overlays, voice and music
+        working-directory: promo/door-wenge
+        run: |
+          python compose.py renders silent.mp4
+          python mix.py silent.mp4 audio/voice audio/music.wav door-wenge.mp4
+          ls -la door-wenge.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: door-wenge-video
+          path: promo/door-wenge/door-wenge.mp4
+          retention-days: 30
+      - name: Put video on video-out branch
+        run: |
+          mkdir -p /tmp/o/promo && cp promo/door-wenge/door-wenge.mp4 /tmp/o/promo/
+          cd /tmp/o && git init -q && git checkout -q -b video-out
+          git add . && git -c user.name=ci -c user.email=ci@local commit -qm "Door promo ${GITHUB_SHA}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" video-out

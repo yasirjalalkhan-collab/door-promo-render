@@ -1,0 +1,33 @@
+"""Places each voice line at its start time (sped up slightly only if it would run long),
+lays it over the music and muxes with the video.
+usage: python mix.py VIDEO.mp4 VOICEDIR MUSIC.wav OUT.mp4"""
+import sys, os, subprocess, json
+from timeline import VOICE
+
+video, vdir, music, out = sys.argv[1:5]
+
+
+def dur(p):
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", p],
+                       capture_output=True, text=True, check=True)
+    return float(json.loads(r.stdout)["format"]["duration"])
+
+
+inputs, filt, labels = ["-i", video, "-i", music], [], []
+for i, (vid, st, end, _) in enumerate(VOICE):
+    p = os.path.join(vdir, vid + ".wav")
+    d = dur(p)
+    tempo = min(1.25, max(1.0, d / (end - st)))
+    if d / tempo > end - st + 0.05:
+        print(f"warning: {vid} is {d:.2f}s for a {end - st:.2f}s slot", flush=True)
+    inputs += ["-i", p]
+    k = i + 2
+    filt.append(f"[{k}:a]atempo={tempo:.3f},aresample=48000,adelay={int(st * 1000)}|{int(st * 1000)},apad[v{i}]")
+    labels.append(f"[v{i}]")
+filt.append("".join(labels) + f"amix=inputs={len(labels)}:normalize=0,volume=1.6[vo]")
+filt.append("[1:a]aresample=48000[mu]")
+filt.append("[vo][mu]amix=inputs=2:normalize=0:duration=first,atrim=0:30,alimiter=limit=0.95[a]")
+subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", ";".join(filt),
+                "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", "30",
+                "-movflags", "+faststart", out], check=True)
+print("final", out)
