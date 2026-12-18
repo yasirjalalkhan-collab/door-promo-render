@@ -11,9 +11,9 @@ D0, D1 = 26 * FPS, TOTAL               # end card                 (one still)
 
 # voice lines: (id, start seconds, latest end seconds, text)
 VOICE = [
-    ("v1", 0.7, 5.8, "This is a solid Wenge wood door, from Doors and Wood."),
-    ("v2", 6.4, 11.8, "Size: 39 by 81 inches. One and a half inch thick."),
-    ("v3", 12.4, 15.6, "Look closer. Raised panels, with clean and strong edges."),
+    ("v1", 0.4, 5.8, "This is a solid Wenge wood door, from Doors and Wood."),
+    ("v2", 5.4, 11.8, "Size: 39 by 81 inches. One and a half inch thick."),
+    ("v3", 10.6, 15.6, "Look closer. Raised panels, with clean and strong edges."),
     ("v4", 15.8, 19.0, "Real Wenge wood. Natural grain you can see and feel."),
     ("v5", 19.3, 24.4, "Hard and strong. Heavy and solid. It resists termites, and lasts for years."),
     ("v6", 24.6, 27.6, "Made to your size. Delivery all over Pakistan."),

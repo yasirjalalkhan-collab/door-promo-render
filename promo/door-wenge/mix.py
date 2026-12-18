@@ -18,16 +18,16 @@ prev_end = 0.0
 for i, (vid, st, end, _) in enumerate(VOICE):
     p = os.path.join(vdir, vid + ".wav")
     d = dur(p)
-    st = max(st, prev_end + 0.15)            # never let two lines overlap
-    tempo = min(1.12, max(1.0, d / (end - st)))
+    st = max(st, prev_end + 0.25)            # never let two lines overlap
+    tempo = 1.12                             # one even pace for the whole voice-over, so it fits 30 s
     prev_end = st + d / tempo
     print(f"{vid}: start {st:.2f}s, length {d / tempo:.2f}s", flush=True)
-    if d / tempo > end - st + 0.05:
-        print(f"warning: {vid} is {d:.2f}s for a {end - st:.2f}s slot", flush=True)
     inputs += ["-i", p]
     k = i + 2
     filt.append(f"[{k}:a]atempo={tempo:.3f},aresample=48000,adelay={int(st * 1000)}|{int(st * 1000)},apad[v{i}]")
     labels.append(f"[v{i}]")
+if prev_end > 29.9:
+    print(f"warning: voice ends at {prev_end:.2f}s", flush=True)
 filt.append("".join(labels) + f"amix=inputs={len(labels)}:normalize=0,volume=1.6[vo]")
 filt.append("[1:a]aresample=48000[mu]")
 filt.append("[vo][mu]amix=inputs=2:normalize=0:duration=first,atrim=0:30,alimiter=limit=0.95[a]")
